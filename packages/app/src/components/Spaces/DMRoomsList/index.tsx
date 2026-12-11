@@ -16,7 +16,6 @@ export interface DMRoomActivity {
 	user_id?: string
 	to_user_id?: string
 	last_message_at?: string | Date
-	short_message?: string
 	direction?: string
 }
 
@@ -26,7 +25,6 @@ export interface DMRoom {
 	to_user_id?: string
 	user?: SpacesUser
 	last_message_at?: string | Date
-	short_message?: string
 	direction?: string
 }
 

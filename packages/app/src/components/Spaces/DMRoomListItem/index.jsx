@@ -71,12 +71,6 @@ const DMRoomListItem = ({ room, onClick, selected, compact }) => {
 			{!compact && (
 				<div className="dmrooms-list__item__content">
 					<span>{displayName}</span>
-
-					{/* {room.short_message && (
-						<span className="dmrooms-list__item__content__message">
-							{room.short_message}
-						</span>
-					)}*/}
 				</div>
 			)}
 
