@@ -4,6 +4,8 @@ import * as antd from "antd"
 import { Icons } from "@components/Icons"
 
 import AuthModel from "@endpoints/auth"
+import { isE2EGloballyEnabled } from "@comty/spaces-sdk/crypto/flags"
+import { syncDeviceBackup } from "@comty/spaces-sdk/crypto/runtime"
 
 import "./index.less"
 
@@ -14,11 +16,9 @@ const ChangePasswordComponent = (props) => {
 	const [newPassword, setNewPassword] = React.useState("")
 	const [confirmPassword, setConfirmPassword] = React.useState("")
 
-	const [validCurrentPassword, setValidCurrentPassword] =
-		React.useState(false)
+	const [validCurrentPassword, setValidCurrentPassword] = React.useState(false)
 	const [validNewPassword, setValidNewPassword] = React.useState(false)
-	const [validConfirmPassword, setValidConfirmPassword] =
-		React.useState(false)
+	const [validConfirmPassword, setValidConfirmPassword] = React.useState(false)
 
 	const [error, setError] = React.useState(null)
 
@@ -52,6 +52,11 @@ const ChangePasswordComponent = (props) => {
 		setLoading(false)
 
 		if (result) {
+			// keep the e2e key backup readable with the new password
+			if (isE2EGloballyEnabled()) {
+				syncDeviceBackup(newPassword).catch(console.error)
+			}
+
 			app.message.success("Password changed successfully")
 			props.close()
 		}
