@@ -1,6 +1,7 @@
 import type { AudioDevice, AudioRouteMode } from "./rtc/audio/types"
 import type { AudioProcessingAdapter } from "./rtc/audio/processing/types"
 import type { LogLevel, LoggerSink } from "@comty/shared/utils/logger"
+import type { KeyStore } from "./crypto/storage/types"
 
 import session from "comty.js/core/session"
 import logger from "@comty/shared/utils/logger"
@@ -129,6 +130,7 @@ export class Adapter {
 	systemAudio?: SystemAudioCapture
 	soundpad?: SoundpadPlayer
 	audioSettings?: AudioSettingsStorage
+	keyStore?: KeyStore
 
 	registerWebRtcGlobals(objects: WebRtcObjects) {
 		this.webRtcObjects = objects
@@ -176,6 +178,11 @@ export class Adapter {
 
 	registerAudioSettingsStorage(storage: AudioSettingsStorage) {
 		this.audioSettings = storage
+	}
+
+	// hosts with secure storage (native, electron) can provide their own key store
+	registerKeyStore(store: KeyStore) {
+		this.keyStore = store
 	}
 
 	// route the sdk logs to a custom sink, e.g. the host app console or a
