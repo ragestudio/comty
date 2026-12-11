@@ -4,13 +4,13 @@ export default async function (data) {
 	if (typeof data.data === "string") {
 		try {
 			const parsed = JSON.parse(data.data)
-			data.description = parsed.short_message || "New message"
+			data.description = "New message"
 			if (parsed.group_id) {
 				data.group_id = parsed.group_id
 			}
 		} catch (e) {}
 	}
-	
+
 	if (!data.title) {
 		if (data.type === "group_mention") {
 			data.title = "You were mentioned!"
