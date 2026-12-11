@@ -1,9 +1,11 @@
 import mongoose, { Schema } from "mongoose"
 
-export type ModelDefinition = {
+export type ModelDefinition<
+	TSchema extends Record<string, any> = Record<string, any>,
+> = {
 	name: string
 	collection: string
-	schema: Record<string, any>
+	schema: TSchema
 	extend?: Record<string, any>
 	indexes?: Array<{
 		fields: Record<string, 1 | -1>
@@ -11,9 +13,11 @@ export type ModelDefinition = {
 	}>
 }
 
-export function defineModel(definition: ModelDefinition) {
+export function defineModel<TSchema extends Record<string, any>>(
+	definition: ModelDefinition<TSchema>,
+) {
 	const { name, collection, schema, extend, indexes } = definition
-	const modelSchema = new Schema(schema)
+	const modelSchema = Schema.create(schema)
 
 	if (indexes) {
 		for (const index of indexes) {
