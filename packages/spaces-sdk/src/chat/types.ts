@@ -1,5 +1,6 @@
 import type { User } from "@comty/shared/types/user"
 import type { Message } from "@comty/shared/types/spaces/message"
+import type { EncryptionPolicy } from "@comty/shared/types/e2e"
 
 export type MessageStatus = "sending" | "sent" | "error"
 
@@ -9,12 +10,14 @@ export interface GroupChatParams {
 	group_id: string
 	channel_id: string
 	to_user_id?: never
+	encryption?: EncryptionPolicy
 }
 
 export interface DmChatParams {
 	to_user_id: string
 	group_id?: never
 	channel_id?: never
+	encryption?: EncryptionPolicy
 }
 
 export type ChatParams = GroupChatParams | DmChatParams
@@ -34,6 +37,14 @@ export interface ExtendedMessage extends Message {
 	nonce?: string
 	// set on direct messages so the local cache can be scoped per peer
 	to_user_id?: string
+	encryption?: string
+	encryption_scheme?: string
+	key_id?: string
+	sender_device_id?: string
+	encryption_meta?: string
+	decrypted?: boolean
+	decryption_error?: string
+	verified?: boolean
 }
 
 export interface ChatSyncState {
@@ -83,6 +94,7 @@ export interface ChatStoreActions {
 	sync: () => Promise<void>
 	send: (payload: any) => Promise<boolean | null>
 	sendReadAck: (messageId: string) => void
+	getById: (channelId: string, messageId: string) => Promise<Message>
 	typing: (isTypingNow?: boolean) => void
 
 	// helpers
@@ -92,9 +104,9 @@ export interface ChatStoreActions {
 	) => void
 
 	// events
-	handleNewMessage: (data: ExtendedMessage & { user?: User }) => void
+	handleNewMessage: (data: ExtendedMessage & { user?: User }) => Promise<void>
 	handleMessageDeleted: (data: { _id: string }) => void
-	handleMessageUpdated: (data: any) => void
+	handleMessageUpdated: (data: any) => Promise<void>
 	handleTypingEvent: (data: any) => void
 }
 

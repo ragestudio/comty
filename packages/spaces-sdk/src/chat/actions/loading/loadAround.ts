@@ -1,6 +1,7 @@
 import type LoadActions from "./index"
 
 import { CHAT_CONFIGS } from "@/chat/constants"
+import { decryptChatMessages } from "@/chat/crypto"
 import logger from "@comty/shared/utils/logger"
 
 export default async function (
@@ -34,11 +35,15 @@ export default async function (
 
 		if (generation !== this.state.initGeneration) return
 
-		const allMessages = [
-			...(olderResponse.items || []),
-			...(targetMessage ? [targetMessage] : []),
-			...(newerResponse.items || []),
-		]
+		const allMessages = await decryptChatMessages(
+			[
+				...(olderResponse.items || []),
+				...(targetMessage ? [targetMessage] : []),
+				...(newerResponse.items || []),
+			],
+			type,
+			params,
+		)
 
 		if (allMessages.length > 0) {
 			const users = [

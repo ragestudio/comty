@@ -56,6 +56,7 @@ export const ChatStore = create<ChatStoreType>()((set, get) => {
 
 			send: messagingActions.send,
 			sendReadAck: messagingActions.sendReadAck,
+			getById: messagingActions.getById,
 
 			typing: typingActions.typing,
 

@@ -1,6 +1,7 @@
 import type LoadActions from "./index"
 
 import { CHAT_CONFIGS } from "@/chat/constants"
+import { decryptChatMessages } from "@/chat/crypto"
 import logger from "@comty/shared/utils/logger"
 
 export default async function (
@@ -26,12 +27,16 @@ export default async function (
 	this.setState({ loading: true, loadingAfter: isAfter, error: null })
 
 	try {
-		const cached = await this.adapter.getCachedMessages(
+		const cachedRaw = await this.adapter.getCachedMessages(
 			params,
 			limit,
 			beforeId,
 			afterId,
 		)
+
+		if (generation !== this.state.initGeneration) return
+
+		const cached = await decryptChatMessages(cachedRaw, type, params)
 
 		if (generation !== this.state.initGeneration) return
 
@@ -41,10 +46,7 @@ export default async function (
 				.anyOf(cached.map((m: any) => m.user_id))
 				.toArray()
 
-			this.state.actions.pushToTimeline(
-				cached,
-				isAfter ? "top" : "bottom",
-			)
+			this.state.actions.pushToTimeline(cached, isAfter ? "top" : "bottom")
 		}
 
 		if (cached.length < limit || isAfter) {
@@ -55,28 +57,27 @@ export default async function (
 			})
 			if (generation !== this.state.initGeneration) return
 
-			if (response.items.length > 0) {
+			const items = await decryptChatMessages(response.items, type, params)
+
+			if (generation !== this.state.initGeneration) return
+
+			if (items.length > 0) {
 				if (response.users) await this.cache.cacheUsers(response.users)
 
-				await this.adapter.cacheMessages(response.items, params)
+				await this.adapter.cacheMessages(items, params)
 
-				this.state.actions.pushToTimeline(
-					response.items,
-					isAfter ? "top" : "bottom",
-				)
+				this.state.actions.pushToTimeline(items, isAfter ? "top" : "bottom")
 
 				if (isAfter) {
 					this.setState({
-						hasMoreAfter: response.items.length >= limit,
+						hasMoreAfter: items.length >= limit,
 					})
-				} else if (response.items.length < limit) {
+				} else if (items.length < limit) {
 					this.setState({ hasMoreBefore: false })
 				}
 			} else {
 				this.setState(
-					isAfter
-						? { hasMoreAfter: false }
-						: { hasMoreBefore: false },
+					isAfter ? { hasMoreAfter: false } : { hasMoreBefore: false },
 				)
 			}
 		}
@@ -98,8 +99,7 @@ export default async function (
 	} catch (err: any) {
 		logger.error(err)
 
-		if (generation === this.state.initGeneration)
-			this.setState({ error: err })
+		if (generation === this.state.initGeneration) this.setState({ error: err })
 	} finally {
 		if (generation === this.state.initGeneration) {
 			this.setState((state) => ({
