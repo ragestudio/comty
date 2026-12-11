@@ -30,8 +30,12 @@ export default defineRoute<API>()({
 		}
 
 		const user = await User.findOne({
-			bot_id: bot._id,
+			bot_id: bot._id.toString(),
 		})
+
+		if (!user) {
+			throw new OperationError(404, "User not found")
+		}
 
 		const { public_name, avatar, cover, description } = (req.body ??
 			{}) as PatchBotBody

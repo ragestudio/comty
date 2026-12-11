@@ -25,7 +25,7 @@ export default defineRoute<API>()({
 		const user = await User.findById(req.auth.user_id)
 
 		if (!Array.isArray(user.flags)) {
-			user.flags = Array()
+			user.set("flags", [])
 		}
 
 		if (!user.flags.includes(flag_id)) {

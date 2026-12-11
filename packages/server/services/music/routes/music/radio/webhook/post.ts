@@ -1,60 +1,29 @@
+import API from "@services/music/music.service"
+
 import RadioProfile from "@db_models/radioProfile"
 
-import type API from "@services/music/music.service"
-
-function parseBasicAuth(auth) {
-	if (!auth || typeof auth !== "string") {
-		throw new Error("No or wrong argument")
-	}
-
-	let result: Record<string, any> = {}
-	let parts = auth.split(" ")
-
-	result.scheme = parts[0]
-
-	if (result.scheme !== "Basic") {
-		return result
-	}
-
-	let decoded = Buffer.from(parts[1], "base64").toString("utf8")
-	let colon = decoded.indexOf(":")
-
-	result.username = decoded.substr(0, colon)
-	result.password = decoded.substr(colon + 1)
-
-	return result
-}
-
-export default defineRoute<API>()({
-	useContexts: ["server", "redis"] as const,
+export default defineRoute(API)({
+	useMiddlewares: ["basicAuth"],
+	useContexts: ["server", "redis"],
 	fn: async (req, res, ctx) => {
-		if (!req.headers["authorization"]) {
-			throw new OperationError(401, "Missing authorization header")
+		if (!req.basic.username || !req.basic.password) {
+			throw new OperationError(401, "Missing username and/or password")
 		}
 
-		if (!req.headers["authorization"].startsWith("Basic")) {
-			throw new OperationError(
-				401,
-				"Invalid authorization type. Use Basic.",
-			)
-		}
-
-		const auth = parseBasicAuth(req.headers["authorization"])
-
-		const profile = await RadioProfile.find({
-			_id: auth.username,
-		}).select("+token")
+		const profile = await RadioProfile.findOne({
+			_id: req.basic.username,
+		}).select("+token").lean()
 
 		if (!profile) {
 			throw new OperationError(404, "Profile with this token not exist")
 		}
 
-		if (profile.token !== auth.token) {
+		if (profile.token !== req.basic.password) {
 			throw new OperationError(401, "Token missmatch")
 		}
 
 		let data = {
-			radio_id: auth.username,
+			radio_id: req.basic.username,
 			listeners: req.body.listeners.total,
 			station_id: req.body.station.id,
 			name: req.body.station.name,
@@ -87,11 +56,6 @@ export default defineRoute<API>()({
 			"update",
 			data,
 		)
-
-		// global.sse.sendToChannel(`radio:${data.radio_id}`, {
-		// 	event: "update",
-		// 	data: data,
-		// })
 
 		return data
 	},
