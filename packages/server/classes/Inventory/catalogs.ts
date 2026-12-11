@@ -1,9 +1,11 @@
+import type { Model } from "mongoose"
+
 import Decoration from "@db_models/decorations"
 import Badge from "@db_models/badge"
 
 import type { CatalogItem, InventoryKind } from "./types"
 
-export const CATALOGS = {
+export const CATALOGS: Record<InventoryKind, Model<any>> = {
 	decoration: Decoration,
 	badge: Badge,
 }
@@ -43,9 +45,7 @@ export async function getItems(
 	if (!Model) return new Map()
 
 	const ids = [
-		...new Set(
-			item_ids.map(String).filter((id) => OBJECT_ID_REGEX.test(id)),
-		),
+		...new Set(item_ids.map(String).filter((id) => OBJECT_ID_REGEX.test(id))),
 	]
 
 	if (!ids.length) return new Map()

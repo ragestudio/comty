@@ -1,4 +1,4 @@
-import OidcApp from "@db_models/oauth_code"
+import OidcApp from "@db_models/oidc_apps"
 
 import { generateClientSecret } from "../utils"
 

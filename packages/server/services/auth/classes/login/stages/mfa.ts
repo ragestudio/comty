@@ -74,7 +74,7 @@ export default class MFAStage extends LoginStage {
 			code: code,
 		})
 
-		if (mfaSession && mfaSession.expires_at > new Date().getTime()) {
+		if (mfaSession && mfaSession.expires_at.getTime() > Date.now()) {
 			await MFASession.deleteMany({ user_id: user._id.toString() })
 			return true
 		}

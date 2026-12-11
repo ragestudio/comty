@@ -25,7 +25,7 @@ export default async function (
 		app.client_name = params.client_name
 	}
 	if (params.redirect_uris) {
-		app.redirect_uris = params.redirect_uris
+		app.set("redirect_uris", params.redirect_uris)
 	}
 	if (params.logo_url) {
 		app.logo_url = params.logo_url
@@ -34,10 +34,10 @@ export default async function (
 		app.website_url = params.website_url
 	}
 	if (params.scopes) {
-		app.scopes = params.scopes
+		app.set("scopes", params.scopes)
 	}
 	if (params.grant_types) {
-		app.grant_types = params.grant_types
+		app.set("grant_types", params.grant_types)
 	}
 
 	await app.save()
