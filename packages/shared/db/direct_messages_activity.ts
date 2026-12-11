@@ -27,6 +27,7 @@ export const schema = new Schema(
 			type: ColumnTypes.Text,
 		}),
 		short_message: defineColumn<string>()({
+			// reserved for a future encrypted preview, never written or exposed
 			type: ColumnTypes.Text,
 		}),
 	},

@@ -39,6 +39,24 @@ export const schema = new Schema(
 		nonce: defineColumn<string>()({
 			type: ColumnTypes.Text,
 		}),
+		encryption: defineColumn<string>()({
+			type: ColumnTypes.Text,
+		}),
+		encryption_scheme: defineColumn<string>()({
+			type: ColumnTypes.Text,
+		}),
+		key_id: defineColumn<string>()({
+			type: ColumnTypes.Text,
+		}),
+		sender_device_id: defineColumn<string>()({
+			type: ColumnTypes.Text,
+		}),
+		encryption_meta: defineColumn<string>()({
+			type: ColumnTypes.Text,
+		}),
+		system_event: defineColumn<string>()({
+			type: ColumnTypes.Text,
+		}),
 		updated_at: defineColumn<Date>()({
 			type: ColumnTypes.Timestamp,
 		}),
