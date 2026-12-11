@@ -5,6 +5,7 @@ import { Icons } from "@components/Icons"
 
 import AuthModel from "@endpoints/auth"
 import config from "@config"
+import { clearLoginPassword, setLoginPassword } from "@/auth"
 
 import "./index.less"
 
@@ -92,6 +93,7 @@ const Login = ({ close, onDone: onDoneProp, locked, unlock }) => {
 
 		setError(null)
 		setLoading(true)
+		setLoginPassword(payload.password)
 
 		try {
 			const result = await AuthModel.login(payload, async (res) => {
@@ -109,9 +111,11 @@ const Login = ({ close, onDone: onDoneProp, locked, unlock }) => {
 			if (result && result.token) {
 				await onDone(result)
 			} else {
+				clearLoginPassword()
 				setLoading(false)
 			}
 		} catch (err) {
+			clearLoginPassword()
 			setLoading(false)
 			console.error("[Login] handleFinish catch:", err)
 

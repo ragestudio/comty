@@ -2,15 +2,36 @@ import { authManager } from "comty.js/core/auth"
 import client from "comty.js/core/client"
 import session from "comty.js/core/session"
 
+import { isE2EGloballyEnabled } from "@comty/spaces-sdk/crypto/flags"
+import { restoreOrSyncDeviceBackup } from "@comty/spaces-sdk/crypto/runtime"
+
 import Login from "@components/Login"
 
 let initialized = false
+// kept in memory only while the login handler runs, never persisted
+let loginPassword: string | null = null
 
 export type AuthBehaviors = {
 	onLogin?: () => unknown | Promise<unknown>
 	onLogout?: () => unknown | Promise<unknown>
 	onInvalidSession?: () => unknown | Promise<unknown>
 	onDisabledAccount?: () => unknown | Promise<unknown>
+}
+
+export function setLoginPassword(value: string | null | undefined): void {
+	loginPassword = typeof value === "string" && value.length > 0 ? value : null
+}
+
+export function takeLoginPassword(): string | null {
+	const value = loginPassword
+
+	loginPassword = null
+
+	return value
+}
+
+export function clearLoginPassword(): void {
+	loginPassword = null
 }
 
 const syncUser = () => {
@@ -69,7 +90,18 @@ export function initAuth(runtime: any, behaviors: AuthBehaviors = {}) {
 		})
 
 		client.eventBus.on("auth:login_success", async () => {
+			const password = takeLoginPassword()
+
 			await authManager.adopt()
+
+			// restore the identity on a new device, or refresh the backup
+			if (password && isE2EGloballyEnabled()) {
+				try {
+					await restoreOrSyncDeviceBackup(password)
+				} catch (error) {
+					console.warn("[e2e] failed to restore the device key backup", error)
+				}
+			}
 
 			syncUser()
 			app.eventBus.emit("authmanager:login")
@@ -79,6 +111,7 @@ export function initAuth(runtime: any, behaviors: AuthBehaviors = {}) {
 		})
 
 		client.eventBus.on("auth:logout_success", async () => {
+			clearLoginPassword()
 			syncUser()
 			app.eventBus.emit("authmanager:logout")
 			await emitBehavior(behaviors, "onLogout")
@@ -90,6 +123,7 @@ export function initAuth(runtime: any, behaviors: AuthBehaviors = {}) {
 		})
 
 		client.eventBus.on("session:invalid", async () => {
+			clearLoginPassword()
 			app.eventBus.emit("authmanager:invalidSession")
 			await emitBehavior(behaviors, "onInvalidSession")
 		})
