@@ -69,9 +69,27 @@ adapter.registerTrackVolume({
 
 adapter.registerSoundpad(nativeSoundpad)
 
+// persist e2e device keys in the platform secure storage
+function e2eStorageKey(key: string): string {
+	return `comty_e2e_${key.replace(/[^a-zA-Z0-9._-]/g, "_")}`
+}
+
+adapter.registerKeyStore({
+	async get(key) {
+		return await SecureStore.getItemAsync(e2eStorageKey(key))
+	},
+	async set(key, value) {
+		await SecureStore.setItemAsync(e2eStorageKey(key), value)
+	},
+	async delete(key) {
+		await SecureStore.deleteItemAsync(e2eStorageKey(key))
+	},
+})
+
 // important register the getter hook
 adapter.registerSessionDataGetter(async () => ({
-	user_id: session.user?._id,
+	// the token user id is the canonical one used by the server and the backup
+	user_id: session.user_id ?? session.user?._id,
 	token: session.token,
 }))
 

@@ -11,10 +11,24 @@ import ThemeController from "./theme"
 import client from "comty.js/client"
 import { authManager } from "comty.js"
 
+import {
+	configureE2E,
+	isE2EGloballyEnabled,
+} from "@comty/spaces-sdk/crypto/flags"
+import {
+	resetCryptoRuntime,
+	restoreOrSyncDeviceBackup,
+} from "@comty/spaces-sdk/crypto/runtime"
+import { clearSpacesCache } from "@comty/spaces-sdk/db"
+
+import { clearLoginPassword, takeLoginPassword } from "./loginPassword"
+
 import { BaseStore } from "@comty/spaces-sdk/classes"
 import { rtcService } from "@comty/spaces-sdk/rtc"
 
 SplashScreen.preventAutoHideAsync()
+
+configureE2E({ enabled: true })
 
 type AppInitializeParam = {
 	router: ImperativeRouter
@@ -51,19 +65,38 @@ export class App extends BaseStore<AppState> {
 	}
 
 	private async initializeAuthManager() {
+		const resetLocalState = async () => {
+			clearLoginPassword()
+			await clearSpacesCache().catch(() => {})
+			resetCryptoRuntime()
+		}
+
 		authManager.on("auth:unauthenticated", () => {
-			console.log("unauthed")
+			resetLocalState()
 			this.router?.navigate("/auth")
 		})
 		authManager.on("session:invalid", () => {
+			resetLocalState()
 			this.router?.navigate("/auth")
 		})
 		authManager.on("auth:login_success", async () => {
-			console.log("login success")
+			const password = takeLoginPassword()
+
 			await authManager.adopt()
+
+			// restore the identity on a new device, or refresh the backup
+			if (password && isE2EGloballyEnabled()) {
+				try {
+					await restoreOrSyncDeviceBackup(password)
+				} catch (error) {
+					console.warn("[e2e] failed to restore the device key backup", error)
+				}
+			}
+
 			this.router?.navigate("/")
 		})
 		authManager.on("auth:logout_success", async () => {
+			await resetLocalState()
 			this.router?.navigate("/auth")
 		})
 

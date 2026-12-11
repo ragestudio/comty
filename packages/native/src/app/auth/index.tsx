@@ -13,6 +13,7 @@ import LoginCode from "@/components/LoginCode"
 
 import { app } from "@/engine/app"
 import { authManager } from "comty.js"
+import { clearLoginPassword, setLoginPassword } from "@/engine/loginPassword"
 
 type AuthValues = {
 	username: string
@@ -34,12 +35,19 @@ const AuthView = () => {
 		setError(null)
 		setLoading(true)
 
+		// the crypto backup needs the same password used to log in
+		setLoginPassword(data.password)
+
 		try {
 			const response = await authManager.login({
 				username: data.username,
 				password: data.password,
 				mfa_code: code,
 			})
+
+			if (!response?.token) {
+				clearLoginPassword()
+			}
 
 			if (response.mfa_required) {
 				sheet.open(
@@ -57,6 +65,8 @@ const AuthView = () => {
 				throw new Error("This accounts needs to be activated.")
 			}
 		} catch (errOrAction: any) {
+			clearLoginPassword()
+
 			if (!errOrAction.action_required) {
 				console.error(errOrAction, errOrAction.response?.data)
 				setError(errOrAction.response?.data?.error ?? errOrAction)
