@@ -14,7 +14,9 @@ export default defineRoute<API>()({
 		const { id } = req.params as RouteParams
 		const { data } = req.query as RouteQuery
 
-		let sticker = await Sticker.findOne({ _id: id }).lean()
+		let sticker = await Sticker.findOne({ _id: id }).lean<
+			Record<string, any>
+		>()
 
 		if (!sticker) {
 			throw new OperationError(404, "Sticker not found")

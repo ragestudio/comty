@@ -40,7 +40,7 @@ export default defineRoute<API>()({
 		}
 
 		if (items) {
-			stickersSet.items = Array.isArray(items) ? items : []
+			stickersSet.set("items", Array.isArray(items) ? items : [])
 		}
 
 		await stickersSet.save()
