@@ -1,5 +1,6 @@
 import copyToClipboard from "@utils/copyToClipboard"
 import ChatsModel from "@endpoints/chats"
+import { ChatStore } from "@comty/spaces-sdk/chat"
 
 export default {
 	"chat-line": (items, parent, element, control) => {
@@ -59,9 +60,7 @@ export default {
 		})
 
 		// check if can copy message text
-		const messageContentElement = parent.querySelector(
-			"[data-message-content]",
-		)
+		const messageContentElement = parent.querySelector("[data-message-content]")
 
 		if (messageContentElement) {
 			const messageContentText =
@@ -129,10 +128,7 @@ export default {
 
 						switch (channelType) {
 							case "dm": {
-								await ChatsModel.dm.messages.delete(
-									channelId,
-									messageId,
-								)
+								await ChatsModel.dm.messages.delete(channelId, messageId)
 								break
 							}
 							case "group": {
@@ -146,6 +142,25 @@ export default {
 					},
 				})
 			}
+
+			items.push({
+				label: "Copy message JSON",
+				icon: "Code",
+				action: async () => {
+					try {
+						const { actions } = ChatStore.getState()
+						console.log(
+							{ channelId, messageId },
+							await actions.getById(channelId, messageId),
+						)
+					} catch (err) {
+						app.message.error("Failed to get message")
+						console.error(err)
+					} finally {
+						control.close()
+					}
+				},
+			})
 		}
 
 		return items
