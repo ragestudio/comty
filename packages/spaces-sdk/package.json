@@ -18,11 +18,16 @@
 	"main": "./src/index.ts",
 	"scripts": {
 		"build": "./scripts/build.sh",
-		"typecheck": "tsc --noEmit"
+		"typecheck": "tsc --noEmit",
+		"test": "vitest run",
+		"test:watch": "vitest"
 	},
 	"dependencies": {
 		"@comty/shared": "workspace:*",
 		"@linebridge/client": "workspace:*",
+		"@noble/ciphers": "^2.4.0",
+		"@noble/curves": "^2.4.0",
+		"@noble/hashes": "^2.4.0",
 		"@timephy/rnnoise-wasm": "^1.0.0",
 		"axios": "^1.20.0",
 		"comty.js": "workspace:*",
@@ -37,7 +42,8 @@
 		"@types/react": "^19.2.18",
 		"react": "^19.1.0",
 		"tsc-alias": "^1.9.9",
-		"typescript": "^7.0.2"
+		"typescript": "^7.0.2",
+		"vitest": "^5.1.1"
 	},
 	"exports": {
 		".": "./src/index.ts",
@@ -58,6 +64,12 @@
 		"./chat/session": "./src/chat/session.ts",
 		"./chat": "./src/chat/index.ts",
 		"./chat/*": "./src/chat/*",
+		"./crypto": "./src/crypto/index.ts",
+		"./crypto/flags": "./src/crypto/flags.ts",
+		"./crypto/runtime": "./src/crypto/runtime.ts",
+		"./crypto/dm": "./src/crypto/dm.ts",
+		"./crypto/storage": "./src/crypto/storage/index.ts",
+		"./crypto/*": "./src/crypto/*",
 		"./groupsList": "./src/groupsList/index.ts",
 		"./groupsList/*": "./src/groupsList/*",
 		"./users": "./src/users/index.ts",
