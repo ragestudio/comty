@@ -11,6 +11,9 @@ import NotificationsRenderer from "./cores/notifications/render"
 import { registerAll as registerAllKeyboardShortcuts } from "./shortcuts"
 
 import { rtcService } from "@comty/spaces-sdk/rtc"
+import { configureE2E } from "@comty/spaces-sdk/crypto/flags"
+import { resetCryptoRuntime } from "@comty/spaces-sdk/crypto/runtime"
+import { clearSpacesCache } from "@comty/spaces-sdk/db"
 import { startWebPersistence } from "@comty/spaces-sdk/db/persister-web"
 import { initializeRtcAdapter } from "@comty/spaces-sdk/rtc/web"
 
@@ -31,6 +34,10 @@ import isURL from "./utils/isURL"
 
 import "@styles/index.less"
 
+configureE2E({
+	enabled: true,
+})
+
 class ComtyApp extends React.Component<VesselAppProps> implements VesselApp {
 	// "mierda conocida, mejor que mierda por conocer" - yugel nunca dijo. 2025.
 	static readonly publicEvents = StaticEvents
@@ -47,9 +54,13 @@ class ComtyApp extends React.Component<VesselAppProps> implements VesselApp {
 			app.navigation.goMain()
 		},
 		onLogout: async () => {
+			await clearSpacesCache().catch(() => {})
+			resetCryptoRuntime()
 			app.navigation.goAuth()
 		},
 		onInvalidSession: async () => {
+			await clearSpacesCache().catch(() => {})
+			resetCryptoRuntime()
 			app.navigation.goAuth()
 		},
 		onDisabledAccount: async () => {
