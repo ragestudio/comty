@@ -26,8 +26,6 @@ export class Clients extends Map<string, Client> {
 			return existingClient
 		}
 
-		//app.cores.sfx.play("media_channel_join")
-
 		const client = new Client(this.core, data)
 
 		this.set(client.userId, client)
@@ -50,8 +48,6 @@ export class Clients extends Map<string, Client> {
 		if (!client) {
 			return
 		}
-
-		//app.cores.sfx.play("media_channel_leave")
 
 		// dispatch onLeaveEvent
 		await client.onLeave()
