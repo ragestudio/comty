@@ -21,16 +21,23 @@ export default async function (this: ChatChannel, user: any, payload: any) {
 
 	const batch = this.scylla.batch()
 
+	const isEncrypted = payload.encryption === "e2e"
+
 	let message = MessageModel.obj({
 		_id: _id,
 		channel_id: this.channel._id.toString(),
 		user_id: user._id.toString(),
 		message: payload.message && String(payload.message),
-		attachments: payload.attachments as any[],
+		attachments: isEncrypted ? undefined : (payload.attachments as any[]),
 		reply_to_id: payload.reply_to_id,
 		nonce: payload.nonce,
 		created_at: created_at,
-		sticker: payload.sticker,
+		sticker: isEncrypted ? undefined : payload.sticker,
+		encryption: isEncrypted ? "e2e" : "none",
+		encryption_scheme: isEncrypted ? payload.encryption_scheme : undefined,
+		key_id: isEncrypted ? payload.key_id : undefined,
+		sender_device_id: isEncrypted ? payload.sender_device_id : undefined,
+		encryption_meta: isEncrypted ? payload.encryption_meta : undefined,
 	})
 
 	MessageModel.batch.insert(batch, message.toRaw())

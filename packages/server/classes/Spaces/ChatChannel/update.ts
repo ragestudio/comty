@@ -30,14 +30,31 @@ export default async function (
 	}
 
 	// validate the payload
-	this.validateMessagePayload(update)
+	const updateFields = update as Record<string, any>
+	const isEncrypted = (message as any).encryption === "e2e"
 
-	if (typeof update.message === "string") {
-		message.message = String(update.message)
+	if (isEncrypted && updateFields.encryption !== "e2e") {
+		throw new OperationError(
+			400,
+			"Encrypted messages must be updated with a new envelope",
+		)
 	}
 
-	if (Array.isArray(update.attachments)) {
-		message.attachments = update.attachments
+	this.validateMessagePayload(
+		isEncrypted ? updateFields : { ...updateFields, encryption: "none" },
+	)
+
+	if (typeof updateFields.message === "string") {
+		message.message = String(updateFields.message)
+	}
+
+	if (isEncrypted) {
+		;(message as any).encryption_scheme = updateFields.encryption_scheme
+		;(message as any).key_id = updateFields.key_id
+		;(message as any).sender_device_id = updateFields.sender_device_id
+		;(message as any).encryption_meta = updateFields.encryption_meta
+	} else if (Array.isArray(updateFields.attachments)) {
+		message.attachments = updateFields.attachments
 	}
 
 	message.updated_at = new Date()

@@ -1,4 +1,5 @@
 import Groups from "@shared-classes/Spaces/Groups"
+import { markGroupChannelEpochsStale } from "@shared-utils/e2eChannelKeys"
 
 import { q } from "@ragestudio/scylla-odm/driver/mapping/q"
 import type GroupMemberships from "../index"
@@ -92,11 +93,17 @@ export default async function (
 	}
 
 	// send system message to general channel
-	Groups.sendSystemMessage(group_id, `@${user_id} left the group`).catch(
-		(error) => {
-			console.error("Failed to send leave system message:", error)
-		},
-	)
+	Groups.sendSystemMessage(group_id, {
+		type: "member_left",
+		user_id,
+	}).catch((error) => {
+		console.error("Failed to send leave system message:", error)
+	})
+
+	// the leaving member must not read the next epoch
+	await markGroupChannelEpochsStale(group_id).catch((error) => {
+		console.error("Failed to update e2e epochs after membership delete:", error)
+	})
 
 	return membership
 }

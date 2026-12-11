@@ -2,7 +2,16 @@
 import GroupChannels from "@shared-classes/Spaces/GroupChannels"
 import ChannelMessagesModel from "@db/channel_messages"
 
-export default async function (group_id: string, message: string) {
+export interface GroupSystemEvent {
+	type: string
+	user_id?: string
+	[key: string]: any
+}
+
+export default async function (
+	group_id: string,
+	event: string | GroupSystemEvent,
+) {
 	const channels = await GroupChannels.getAllByGroup({
 		_id: group_id,
 	} as any)
@@ -10,13 +19,18 @@ export default async function (group_id: string, message: string) {
 
 	if (!generalChannel) return
 
+	const isLegacy = typeof event === "string"
+
 	const _id = global.snowflake.nextId().toString()
 	const msg = ChannelMessagesModel.obj({
 		_id: _id,
 		channel_id: generalChannel._id,
 		user_id: "0",
-		message: message,
+		message: isLegacy ? event : "",
+		// structured event so the client can localize it without free text
+		system_event: isLegacy ? undefined : JSON.stringify(event),
 		flags: ["system"],
+		encryption: "none",
 		created_at: new Date(),
 	})
 

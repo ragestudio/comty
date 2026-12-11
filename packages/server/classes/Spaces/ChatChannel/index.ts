@@ -13,6 +13,7 @@ import deleteMethod from "./delete"
 import type { AuthorizationContext } from "../Gatekeeper"
 
 import ChannelMessagesModel from "@db/channel_messages"
+import { E2E_SCHEME_X25519_XCHACHA20 } from "@comty/shared/types/e2e"
 
 export type onWriteCallbackType = (
 	user: RTEClient,
@@ -77,7 +78,13 @@ export default class ChatChannel {
 
 	static defaultLimits = {
 		maxMessageLength: 1200,
+		maxCiphertextLength: 64 * 1024,
+		maxEncryptionMetaLength: 64 * 1024,
 		maxAttachments: 10,
+	}
+
+	static isEncryptedPayload(payload: any) {
+		return payload?.encryption === "e2e"
 	}
 
 	read = readMethod.bind(this)
@@ -86,6 +93,64 @@ export default class ChatChannel {
 	update = updateMethod.bind(this)
 
 	validateMessagePayload = (payload: any) => {
+		if (ChatChannel.isEncryptedPayload(payload)) {
+			if (typeof payload.message !== "string" || payload.message.length === 0) {
+				throw new OperationError(400, "Missing encrypted message")
+			}
+
+			if (
+				payload.message.length > ChatChannel.defaultLimits.maxCiphertextLength
+			) {
+				throw new OperationError(400, "Encrypted message is too long")
+			}
+
+			if (payload.encryption_scheme !== E2E_SCHEME_X25519_XCHACHA20) {
+				throw new OperationError(400, "Unsupported encryption scheme")
+			}
+
+			if (
+				typeof payload.sender_device_id !== "string" ||
+				payload.sender_device_id.length === 0
+			) {
+				throw new OperationError(400, "Missing sender_device_id")
+			}
+
+			if (typeof payload.key_id !== "string" || payload.key_id.length === 0) {
+				throw new OperationError(400, "Missing key_id")
+			}
+
+			if (
+				typeof payload.encryption_meta !== "string" ||
+				payload.encryption_meta.length === 0
+			) {
+				throw new OperationError(400, "Missing encryption_meta")
+			}
+
+			if (
+				payload.encryption_meta.length >
+				ChatChannel.defaultLimits.maxEncryptionMetaLength
+			) {
+				throw new OperationError(400, "Encryption metadata is too long")
+			}
+
+			if (
+				(Array.isArray(payload.attachments) &&
+					payload.attachments.length > 0) ||
+				payload.sticker
+			) {
+				throw new OperationError(
+					400,
+					"Encrypted messages must not include plaintext attachments or stickers",
+				)
+			}
+
+			return
+		}
+
+		if (payload.encryption && payload.encryption !== "none") {
+			throw new OperationError(400, "Unsupported encryption mode")
+		}
+
 		if (!payload.message && !payload.attachments && !payload.sticker) {
 			throw new OperationError(400, "Missing message or attachments or sticker")
 		}
@@ -165,6 +230,7 @@ export default class ChatChannel {
 			user_id: meta?.user_id || null,
 			message: message,
 			flags: ["system"],
+			encryption: "none",
 			created_at: created_at,
 		})
 

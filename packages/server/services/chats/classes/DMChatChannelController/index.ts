@@ -140,7 +140,6 @@ export default class DMChatChannelController {
 				...room,
 				last_message_at: activityRef.last_message_at,
 				to_user_id: activityRef.to_user_id,
-				short_message: activityRef.short_message,
 				direction: activityRef.direction,
 				user: users.get(activityRef.to_user_id),
 			} as ExtendedDataRoom

@@ -2,20 +2,19 @@ import ChatChannel from "@shared-classes/Spaces/ChatChannel"
 import ActivityModel from "@db/direct_messages_activity"
 import NotificationsModel from "@db/notifications"
 
-function genShortMessage(messageObj) {
-	if (
-		!messageObj.message &&
-		messageObj.attachments &&
-		messageObj.attachments.length > 0
-	) {
-		return "Media file"
-	}
+// previews are disabled for privacy, the activity short_message column and the
+// notification data stay reserved for a future encrypted preview implementation
+function toPublicActivity(activity: any) {
+	const raw =
+		typeof activity?.toRaw === "function" ? activity.toRaw() : activity
 
-	if (messageObj.sticker) {
-		return "Sticker"
+	return {
+		room_id: raw.room_id,
+		user_id: raw.user_id,
+		to_user_id: raw.to_user_id,
+		last_message_at: raw.last_message_at,
+		direction: raw.direction,
 	}
-
-	return messageObj.message
 }
 
 export default class DMChatChannel extends ChatChannel {
@@ -98,15 +97,11 @@ export default class DMChatChannel extends ChatChannel {
 			})
 		}
 
-		const short_message = genShortMessage(message)
-
-		// update states
+		// update states, no preview content is stored
 		senderActivity.last_message_at = now
-		senderActivity.short_message = short_message
 		senderActivity.direction = "outgoing"
 
 		receiverActivity.last_message_at = now
-		receiverActivity.short_message = short_message
 		receiverActivity.direction = "incoming"
 
 		await Promise.all([senderActivity.save(), receiverActivity.save()])
@@ -119,20 +114,21 @@ export default class DMChatChannel extends ChatChannel {
 				type: "dm_message",
 				reference_id: this.channel._id.toString(),
 				sender_id: sender_user_id,
-				data: JSON.stringify({
-					short_message,
-					message_id: message._id,
-				}),
+				// no message content or preview is included
+				data: JSON.stringify({ message_id: message._id }),
 				created_at: now,
 			})
 
 			await notification.save()
 
 			// send in background
-			this.notifyActivityUpdated(sender_user_id, senderActivity.toRaw())
+			this.notifyActivityUpdated(
+				sender_user_id,
+				toPublicActivity(senderActivity),
+			)
 			this.notifyActivityUpdated(
 				receiver_user_id,
-				receiverActivity.toRaw(),
+				toPublicActivity(receiverActivity),
 			)
 
 			// also emit notification:new

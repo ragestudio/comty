@@ -3,6 +3,7 @@ import { q } from "@ragestudio/scylla-odm/driver/mapping/q"
 import type GroupMemberships from "../index"
 import Groups from "@shared-classes/Spaces/Groups"
 import GroupBans from "@shared-classes/Spaces/GroupBans"
+import { markGroupChannelEpochsStale } from "@shared-utils/e2eChannelKeys"
 
 export default async function (
 	this: typeof GroupMemberships,
@@ -92,11 +93,17 @@ export default async function (
 	}
 
 	// send system message to general channel
-	Groups.sendSystemMessage(group_id, `@${user_id} joined the group`).catch(
-		(error) => {
-			console.error("Failed to send join system message:", error)
-		},
-	)
+	Groups.sendSystemMessage(group_id, {
+		type: "member_joined",
+		user_id,
+	}).catch((error) => {
+		console.error("Failed to send join system message:", error)
+	})
+
+	// new members must not read the previous epoch
+	await markGroupChannelEpochsStale(group_id).catch((error) => {
+		console.error("Failed to update e2e epochs after membership create:", error)
+	})
 
 	return membership.toRaw()
 }

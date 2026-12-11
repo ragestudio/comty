@@ -31,6 +31,7 @@
 		"@nats-io/jetstream": "^3.4.0",
 		"@nats-io/kv": "^3.4.0",
 		"@nats-io/transport-node": "^3.4.0",
+		"@noble/curves": "^2.4.0",
 		"@otplib/uri": "^13.5.0",
 		"@ragestudio/scylla-odm": "0.22.19",
 		"@sentry/node": "^10.76.2",
