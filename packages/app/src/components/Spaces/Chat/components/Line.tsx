@@ -23,6 +23,38 @@ interface LineProps {
 	onReplyPreviewClick?: (replyToId: string) => void
 }
 
+function resolveSystemText(data: Message): string {
+	if (!data.system_event) return data.message ?? ""
+
+	try {
+		const event = JSON.parse(data.system_event)
+
+		if (event?.type === "member_joined") return "A member joined the group"
+		if (event?.type === "member_left") return "A member left the group"
+	} catch {
+		// fall through to the legacy text
+	}
+
+	return data.message ?? ""
+}
+
+function resolveEncryptedText(data: Message): string {
+	const error = data.decryption_error ?? ""
+
+	if (
+		error.includes("no key for this device") ||
+		error.includes("no key for this epoch")
+	) {
+		return "Encrypted for another device"
+	}
+
+	return "Encrypted message unavailable"
+}
+
+function isEncryptedMessage(data?: Message | null): boolean {
+	return data?.encryption === "e2e" || typeof data?.encryption_meta === "string"
+}
+
 const Line = ({
 	data,
 	headless,
@@ -49,8 +81,14 @@ const Line = ({
 	}, [data.reply_to_id, onReplyPreviewClick])
 
 	const isSystemMessage = data.flags?.includes("system")
+	const isLocked = isEncryptedMessage(data) && data.decrypted !== true
+	const replyMessage = replyData?.message
+	const replyIsLocked =
+		isEncryptedMessage(replyMessage) && replyMessage.decrypted !== true
 
 	if (isSystemMessage) {
+		const systemText = resolveSystemText(data)
+
 		return (
 			<div
 				data-message-id={data._id}
@@ -63,10 +101,10 @@ const Line = ({
 					<div
 						className="channel-chat__timeline__line__content__body"
 						data-message-content=""
-						data-message-text={data.message ?? ""}
+						data-message-text={systemText}
 					>
 						<p className="channel-chat__timeline__line--system__text">
-							{data.message}
+							{systemText}
 						</p>
 					</div>
 				</div>
@@ -109,6 +147,12 @@ const Line = ({
 						</div>
 
 						<div className="channel-chat__timeline__line__content__header__time">
+							{isEncryptedMessage(data) && <Icons.Lock size={12} />}
+
+							{isEncryptedMessage(data) && data.verified === false && (
+								<Icons.ShieldAlert size={12} />
+							)}
+
 							{data.status === "sending" ? (
 								<Icons.Loader2 className="animate-spin" />
 							) : data.status === "error" ? (
@@ -123,7 +167,7 @@ const Line = ({
 				<div
 					className="channel-chat__timeline__line__content__body"
 					data-message-content=""
-					data-message-text={data.message ?? ""}
+					data-message-text={isLocked ? "" : (data.message ?? "")}
 				>
 					{replyData && (
 						<div
@@ -139,15 +183,22 @@ const Line = ({
 											: "...")}
 								</span>
 								<span className="channel-chat__timeline__line__content__reply-preview__text">
-									{replyData.message.message}
+									{replyIsLocked ? "Encrypted message" : replyMessage?.message}
 								</span>
 							</div>
 						</div>
 					)}
 
-					{data.message && <MessageContent messageStr={data.message} />}
+					{isLocked ? (
+						<div className="channel-chat__timeline__line__content__body__encrypted-error">
+							<Icons.Lock size={14} />
+							<span>{resolveEncryptedText(data)}</span>
+						</div>
+					) : (
+						data.message && <MessageContent messageStr={data.message} />
+					)}
 
-					{data.attachments && data.attachments.length > 0 && (
+					{!isLocked && data.attachments && data.attachments.length > 0 && (
 						<Attachments
 							attachments={data.attachments as any}
 							className="channel-chat__timeline__line__content__body__attachments"
@@ -155,7 +206,7 @@ const Line = ({
 					)}
 				</div>
 
-				{data.sticker && <StickerRender id={data.sticker} />}
+				{!isLocked && data.sticker && <StickerRender id={data.sticker} />}
 			</div>
 		</div>
 	)
