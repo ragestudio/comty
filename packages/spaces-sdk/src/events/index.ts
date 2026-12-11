@@ -5,6 +5,7 @@ import { getSocket } from "@/helpers/socket"
 import { GroupStore } from "../group"
 import { ChatStore } from "../chat"
 import { GroupsListStore } from "../groupsList"
+import { invalidateGroupKey } from "@/crypto/runtime"
 
 import GROUP_CONFIG from "../chat/configs/group"
 import DM_CONFIG from "../chat/configs/dm"
@@ -26,8 +27,7 @@ export function buildGroupSocketEvents(
 
 	return {
 		// Group
-		[`${prefix}:update`]: (payload: any) =>
-			actions.handleGroupUpdate(payload),
+		[`${prefix}:update`]: (payload: any) => actions.handleGroupUpdate(payload),
 
 		// Channels
 		[`${prefix}:channel:created`]: (payload: any) =>
@@ -107,9 +107,7 @@ export function subscribeGroupSocket(groupId: string): () => void {
 
 		state.userConnections.clear()
 
-		state.actions
-			.evaluateConnections(state.members.items)
-			.catch(logger.error)
+		state.actions.evaluateConnections(state.members.items).catch(logger.error)
 	}
 
 	const onReconnect = () => {
@@ -124,9 +122,7 @@ export function subscribeGroupSocket(groupId: string): () => void {
 		refreshConnections()
 
 		if (state.members.items.length > 0) {
-			state.actions
-				.evaluateDecorations(state.members.items)
-				.catch(logger.error)
+			state.actions.evaluateDecorations(state.members.items).catch(logger.error)
 		}
 	}
 
@@ -233,6 +229,13 @@ export function subscribeChatSocket(type: ChatType, params: ChatParams) {
 
 		actions.handleTypingEvent(data)
 	}
+	const handleKeyRotation = (data: any, payload: any) => {
+		if (!matchesTopic(payload)) return
+
+		if (typeof data?.channel_id === "string") {
+			invalidateGroupKey(data.channel_id)
+		}
+	}
 
 	const handleReconnect = () => {
 		// a reconnect may have missed messages, force a recovery pass
@@ -246,6 +249,7 @@ export function subscribeChatSocket(type: ChatType, params: ChatParams) {
 	socket.on(config.events.messageUpdated, handleMessageUpdated)
 	socket.on(config.events.messageDeleted, handleMessageDeleted)
 	socket.on(config.events.typing, handleTypingEvent)
+	socket.on("channel:key:rotation_required", handleKeyRotation)
 
 	socket.topics
 		.subscribe(config.methods.subscribe, subscribeParams)
@@ -258,6 +262,7 @@ export function subscribeChatSocket(type: ChatType, params: ChatParams) {
 		socket.off(config.events.messageUpdated, handleMessageUpdated)
 		socket.off(config.events.messageDeleted, handleMessageDeleted)
 		socket.off(config.events.typing, handleTypingEvent)
+		socket.off("channel:key:rotation_required", handleKeyRotation)
 
 		socket.topics
 			.unsubscribe(config.methods.unsubscribe, subscribeParams)
