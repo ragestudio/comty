@@ -2,6 +2,7 @@ import type { Multipart } from "."
 import type { MultipartUploadCompletedResult } from "@comty/shared/types/multipart"
 
 import MultipartUploadsModel from "@db/multipart_uploads"
+import { isSafePathSegment } from "@shared-utils/safePath"
 
 export type CompleteMultipartParams = {
 	user_id: string
@@ -16,18 +17,26 @@ export default async function (
 	params: CompleteMultipartParams,
 ): Promise<MultipartUploadCompletedResult> {
 	if (!params) throw new OperationError(400, "params are required")
-	if (!params.user_id) throw new OperationError(400, "user_id is required")
-	if (!params.file_hash)
-		throw new OperationError(400, "file_hash is required")
-	if (!params.upload_id)
-		throw new OperationError(400, "upload_id is required")
+	if (!isSafePathSegment(params.user_id))
+		throw new OperationError(400, "Invalid user_id")
+	if (!isSafePathSegment(params.file_hash))
+		throw new OperationError(400, "Invalid file_hash")
+	if (!params.upload_id) throw new OperationError(400, "upload_id is required")
 	if (!params.object_path)
-		throw new OperationError(400, "file_path is required")
-	if (!Array.isArray(params.parts))
-		throw new OperationError(400, "parts must be an array")
+		throw new OperationError(400, "object_path is required")
+	if (
+		!Array.isArray(params.parts) ||
+		!params.parts.every(
+			(part) =>
+				part &&
+				Number.isInteger(part.PartNumber) &&
+				part.PartNumber > 0 &&
+				typeof part.ETag === "string" &&
+				part.ETag.length > 0,
+		)
+	)
+		throw new OperationError(400, "Invalid parts")
 
-	const uploadId = params.upload_id
-	const objectPath = params.object_path
 	let uploadEntry = await MultipartUploadsModel.findOne(
 		{
 			file_hash: params.file_hash,
@@ -36,19 +45,31 @@ export default async function (
 		{ raw: true },
 	)
 
-	if (uploadEntry) {
-		if (uploadEntry.status === "COMPLETED") {
-			return {
-				status: "completed",
-				...(await this.composeObjectData(
-					objectPath,
-					this.entryToStat(uploadEntry),
-				)),
-			}
+	if (!uploadEntry) {
+		throw new OperationError(404, "Upload not found")
+	}
+
+	if (
+		params.upload_id !== uploadEntry.upload_id ||
+		params.object_path !== uploadEntry.object_path
+	) {
+		throw new OperationError(400, "Upload id or object path mismatch")
+	}
+
+	const uploadId = uploadEntry.upload_id
+	const objectPath = uploadEntry.object_path
+
+	if (uploadEntry.status === "COMPLETED") {
+		return {
+			status: "completed",
+			...(await this.composeObjectData(
+				objectPath,
+				this.entryToStat(uploadEntry),
+			)),
 		}
 	}
 
-	const formattedParts = params.parts
+	const formattedParts = [...params.parts]
 		.sort((a, b) => a.PartNumber - b.PartNumber)
 		.map((p) => ({
 			part: p.PartNumber,
@@ -63,6 +84,10 @@ export default async function (
 	)
 
 	let objectStat = await this.getObjectStatFromS3(objectPath)
+
+	if (!objectStat) {
+		throw new OperationError(400, "Uploaded object not found")
+	}
 
 	if (objectStat.size > this.maxFilesizeInBytes) {
 		await this.storageClient.removeObject(

@@ -26,16 +26,16 @@ export default class MultiqualityHLSJob extends FFMPEGLib {
 			level.codec.includes("vaapi"),
 		)
 
-		const cmdStr = [`-v error -hide_banner -progress pipe:1`]
+		const args = ["-v", "error", "-hide_banner", "-progress", "pipe:1"]
 
 		if (useVaapi) {
 			const devicePath = this.params.vaapiDevice || "/dev/dri/renderD128"
-			cmdStr.push(`-init_hw_device vaapi=va:${devicePath}`)
-			cmdStr.push(`-filter_hw_device va`)
+			args.push("-init_hw_device", `vaapi=va:${devicePath}`)
+			args.push("-filter_hw_device", "va")
 		}
 
-		cmdStr.push(`-i ${this.params.input}`)
-		cmdStr.push(`-filter_complex`)
+		args.push("-i", this.params.input)
+		args.push("-filter_complex")
 
 		let splitLevels = [`[0:v]split=${this.params.levels.length}`]
 
@@ -69,69 +69,69 @@ export default class MultiqualityHLSJob extends FFMPEGLib {
 			splitLevels.push(filterChain)
 		}
 
-		cmdStr.push(`"${splitLevels.join(";")}"`)
+		args.push(splitLevels.join(";"))
 
 		for (const [index, level] of this.params.levels.entries()) {
 			const isLibx264 = level.codec === "libx264"
 			const isNvenc = level.codec.includes("nvenc")
 			const isVaapi = level.codec.includes("vaapi")
 
-			let mapArgs = [`-map "[v${index + 1}out]"`]
+			let mapArgs = ["-map", `[v${index + 1}out]`]
 
-			mapArgs.push(`-c:v:${index} ${level.codec}`)
+			mapArgs.push(`-c:v:${index}`, level.codec)
 
 			if (level.crf) {
 				const maxRate = level.maxrate || level.bitrate || "10M"
 
-				mapArgs.push(`-maxrate:v:${index} ${maxRate}`)
-				mapArgs.push(`-bufsize:v:${index} ${maxRate}`)
+				mapArgs.push(`-maxrate:v:${index}`, maxRate)
+				mapArgs.push(`-bufsize:v:${index}`, maxRate)
 
 				if (isLibx264) {
-					mapArgs.push(`-crf ${level.crf}`)
+					mapArgs.push("-crf", String(level.crf))
 				} else if (isNvenc) {
-					mapArgs.push(`-cq ${level.crf}`)
-					mapArgs.push(`-rc vbr`)
-					mapArgs.push(`-qmin ${Math.max(0, level.crf - 5)}`)
-					mapArgs.push(`-qmax ${Math.min(51, level.crf + 5)}`)
+					mapArgs.push("-cq", String(level.crf))
+					mapArgs.push("-rc", "vbr")
+					mapArgs.push("-qmin", String(Math.max(0, level.crf - 5)))
+					mapArgs.push("-qmax", String(Math.min(51, level.crf + 5)))
 				} else if (isVaapi) {
-					mapArgs.push(`-global_quality ${level.crf}`)
-					mapArgs.push(`-b:v:${index} ${maxRate}`)
+					mapArgs.push("-global_quality", String(level.crf))
+					mapArgs.push(`-b:v:${index}`, maxRate)
 				}
 			} else {
 				const bitrate = level.bitrate || "5M"
 
-				mapArgs.push(`-b:v:${index} ${bitrate}`)
-				mapArgs.push(`-maxrate:v:${index} ${bitrate}`)
-				mapArgs.push(`-minrate:v:${index} ${bitrate}`)
-				mapArgs.push(`-bufsize:v:${index} ${bitrate}`)
+				mapArgs.push(`-b:v:${index}`, bitrate)
+				mapArgs.push(`-maxrate:v:${index}`, bitrate)
+				mapArgs.push(`-minrate:v:${index}`, bitrate)
+				mapArgs.push(`-bufsize:v:${index}`, bitrate)
 
 				if (isLibx264) {
-					mapArgs.push(`-x264-params "nal-hrd=cbr:force-cfr=1"`)
+					mapArgs.push("-x264-params", "nal-hrd=cbr:force-cfr=1")
 				}
 			}
 
-			mapArgs.push(`-g 48`)
-			mapArgs.push(`-sc_threshold 0`)
-			mapArgs.push(`-keyint_min 48`)
+			mapArgs.push("-g", "48")
+			mapArgs.push("-sc_threshold", "0")
+			mapArgs.push("-keyint_min", "48")
 
 			if (level.preset) {
-				mapArgs.push(`-preset ${level.preset}`)
+				mapArgs.push("-preset", level.preset)
 			} else if (isLibx264) {
-				mapArgs.push(`-preset ultrafast`)
+				mapArgs.push("-preset", "ultrafast")
 			}
 
-			cmdStr.push(...mapArgs)
+			args.push(...mapArgs)
 		}
 
-		cmdStr.push(`-f hls`)
-		cmdStr.push(`-hls_time 2`)
-		cmdStr.push(`-hls_playlist_type vod`)
-		cmdStr.push(`-hls_flags independent_segments`)
-		cmdStr.push(`-hls_segment_type mpegts`)
-		cmdStr.push(`-hls_segment_filename stream_%v/data%02d.ts`)
-		cmdStr.push(`-master_pl_name ${this.params.outputMasterName}`)
+		args.push("-f", "hls")
+		args.push("-hls_time", "2")
+		args.push("-hls_playlist_type", "vod")
+		args.push("-hls_flags", "independent_segments")
+		args.push("-hls_segment_type", "mpegts")
+		args.push("-hls_segment_filename", "stream_%v/data%02d.ts")
+		args.push("-master_pl_name", this.params.outputMasterName)
 
-		cmdStr.push(`-var_stream_map`)
+		args.push("-var_stream_map")
 
 		let streamMapVar = []
 
@@ -139,18 +139,17 @@ export default class MultiqualityHLSJob extends FFMPEGLib {
 			streamMapVar.push(`v:${index}`)
 		}
 
-		cmdStr.push(`"${streamMapVar.join(" ")}"`)
-		cmdStr.push(`"stream_%v/stream.m3u8"`)
+		args.push(streamMapVar.join(" "))
+		args.push("stream_%v/stream.m3u8")
 
-		return cmdStr.join(" ")
+		return args
 	}
 
 	run = async () => {
-		const cmdStr = this.buildArgs()
+		const args = this.buildArgs()
 
 		const outputPath =
-			this.params.outputDir ??
-			path.join(path.dirname(this.params.input), "hls")
+			this.params.outputDir ?? path.join(path.dirname(this.params.input), "hls")
 		const outputFile = path.join(outputPath, this.params.outputMasterName)
 
 		this.emit("start", {
@@ -169,11 +168,11 @@ export default class MultiqualityHLSJob extends FFMPEGLib {
 			console.debug("Transcoding video to MQ-HLS", {
 				input: this.params.input,
 				output: outputPath,
-				args: cmdStr,
+				args: args,
 			})
 
 			const result = await this.ffmpeg({
-				args: cmdStr,
+				args: args,
 				cwd: outputPath,
 				onProcess: (process) => {
 					this.handleProgress(

@@ -5,7 +5,10 @@ import type {
 } from "@comty/shared/types/multipart"
 
 import MultipartUploadsModel from "@db/multipart_uploads"
+import { isSafePathSegment } from "@shared-utils/safePath"
 import { UPLOAD_URL_EXPIRATION } from "."
+
+const MAX_UPLOAD_CHUNKS = 10000
 
 export type StartMultipartParams = {
 	user_id: string
@@ -20,14 +23,23 @@ export default async function (
 	this: Multipart,
 	params: StartMultipartParams,
 ): Promise<MultipartUploadStartResult | MultipartUploadCompletedResult> {
-	if (!params) throw new Error("params are required")
-	if (!params.user_id) throw new Error("user_id is required")
-	if (!params.file_hash) throw new Error("file_hash is required")
-	if (!params.file_name) throw new Error("file_name is required")
-	if (!params.file_size) throw new Error("file_size is required")
-	if (!params.total_chunks) throw new Error("total_chunks is required")
+	if (!params) throw new OperationError(400, "params are required")
+	if (!isSafePathSegment(params.user_id))
+		throw new OperationError(400, "Invalid user_id")
+	if (!isSafePathSegment(params.file_hash))
+		throw new OperationError(400, "Invalid file_hash")
+	if (typeof params.file_name !== "string" || !params.file_name)
+		throw new OperationError(400, "file_name is required")
+	if (!Number.isInteger(params.file_size) || params.file_size <= 0)
+		throw new OperationError(400, "Invalid file_size")
+	if (
+		!Number.isInteger(params.total_chunks) ||
+		params.total_chunks <= 0 ||
+		params.total_chunks > MAX_UPLOAD_CHUNKS
+	)
+		throw new OperationError(400, "Invalid total_chunks")
 	if (params.file_size > this.maxFilesizeInBytes)
-		throw new Error("file size exceeds limit")
+		throw new OperationError(413, "File size exceeds limit")
 
 	let uploadId = null
 	let uploadedParts: UploadPart[] = []

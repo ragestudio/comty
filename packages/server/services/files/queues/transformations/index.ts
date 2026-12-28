@@ -3,8 +3,10 @@ import type { S3Manager } from "@shared-classes/StorageClient"
 
 import fs from "node:fs"
 import path from "node:path"
+import CacheService from "@shared-classes/CacheService"
 import Transformation from "@shared-classes/Transformation"
 import putObject from "@shared-classes/Upload/putObject"
+import { assertPathInside, isSafePathSegment } from "@shared-utils/safePath"
 
 export default {
 	id: "transformations",
@@ -18,12 +20,25 @@ export default {
 		}
 
 		const s3manager = global.storages as S3Manager
+		const workPath = assertPathInside(
+			CacheService.cachePath,
+			job.data.workPath,
+		)
+		const objectPath = job.data.objectPath
+
+		if (
+			typeof objectPath !== "string" ||
+			!objectPath.split("/").every(isSafePathSegment)
+		) {
+			throw new Error("Invalid object path")
+		}
+
 		console.log("[JOB][transformations] running... >", job.data)
 
 		try {
 			// check if workPath exists, if not create it
-			if (!fs.existsSync(job.data.workPath)) {
-				await fs.promises.mkdir(job.data.workPath, { recursive: true })
+			if (!fs.existsSync(workPath)) {
+				await fs.promises.mkdir(workPath, { recursive: true })
 			}
 
 			let transformationResult = null
@@ -33,7 +48,7 @@ export default {
 				transformationResult = await Transformation.transform({
 					handler: tkey,
 					filePath: job.data.filePath,
-					workPath: job.data.workPath,
+					workPath: workPath,
 					capabilities: job.data.capabilities,
 					onProgress: (progress) => job.updateProgress(progress),
 				})
@@ -63,7 +78,7 @@ export default {
 					transformationResult.outputPath ??
 					transformationResult.outputFile,
 				targetFilename: path.basename(transformationResult.outputFile),
-				uploadPath: `${job.data.objectPath}-processed`,
+				uploadPath: `${objectPath}-processed`,
 
 				onFinish: () => {},
 				onProgress: (progress) => job.updateProgress(progress),
@@ -85,7 +100,7 @@ export default {
 		} finally {
 			// cleanup workPath
 			await fs.promises
-				.rm(job.data.workPath, { recursive: true, force: true })
+				.rm(workPath, { recursive: true, force: true })
 				.catch(() => null)
 		}
 	},
