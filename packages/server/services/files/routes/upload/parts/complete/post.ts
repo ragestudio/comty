@@ -1,6 +1,8 @@
 import type { API } from "@services/files/files.service"
 
-import path from "node:path"
+import { createHash } from "node:crypto"
+
+import { resolveSafePath } from "@shared-utils/safePath"
 
 export default defineRoute<API>()({
 	useContexts: [
@@ -27,7 +29,10 @@ export default defineRoute<API>()({
 		})
 
 		if (req.headers["transformations"]) {
-			const workPath = path.resolve(ctx.cache.path, user_id, upload_id)
+			const workId = createHash("sha256")
+				.update(`${user_id}:${upload_id}`)
+				.digest("hex")
+			const workPath = resolveSafePath(ctx.cache.path, workId)
 
 			const transKeys = req.headers["transformations"]
 				.split(",")
@@ -43,7 +48,7 @@ export default defineRoute<API>()({
 
 					fileHash: file_hash,
 					filePath: result.url,
-					objectPath: object_path,
+					objectPath: result.object_path,
 
 					transformations: transKeys,
 					capabilities: ctx.capabilities,
