@@ -6,6 +6,7 @@ import fs from "node:fs"
 import { checkChunkUploadHeaders, handleChunkFile } from "@classes/ChunkFile"
 import Upload from "@shared-classes/Upload"
 import bufferToStream from "@shared-utils/bufferToStream"
+import { resolveSafePath } from "@shared-utils/safePath"
 
 const availableProviders = ["ovh", "b2", "standard"]
 
@@ -21,7 +22,7 @@ export default defineRoute<API>()({
 
 		const uploadId = `${req.headers["uploader-file-id"]}`
 
-		const workPath = path.resolve(ctx.cache.path, `${user_id}-${uploadId}`)
+		const workPath = resolveSafePath(ctx.cache.path, `${user_id}-${uploadId}`)
 		const chunksPath = path.join(workPath, "chunks")
 		const assembledPath = path.join(workPath, "assembled")
 

@@ -5,36 +5,32 @@ import fs from "node:fs"
 import fsPromises from "node:fs/promises"
 import path from "node:path"
 import xxhash from "xxhash-addon"
+import { isSafePathSegment } from "@shared-utils/safePath"
 const { XXHash64 } = xxhash
+
+const chunkNumberPattern = /^\d+$/
 
 export function checkTotalSize(chunkSize, totalChunks, maxFileSize) {
 	return chunkSize * totalChunks < maxFileSize
 }
 
 export function checkChunkUploadHeaders(headers) {
-	const requiredHeaders = [
-		"uploader-chunk-number",
-		"uploader-chunks-total",
-		"uploader-original-name",
-		"uploader-file-id",
-	]
+	if (!headers) return false
 
-	for (const header of requiredHeaders) {
-		const val = headers[header]
+	const chunkNumber = headers["uploader-chunk-number"]
+	const chunksTotal = headers["uploader-chunks-total"]
+	const originalName = headers["uploader-original-name"]
+	const fileId = headers["uploader-file-id"]
 
-		if (!val || typeof val !== "string") {
-			return false
-		}
-
-		if (
-			header === "uploader-chunk-number" ||
-			header === "uploader-chunks-total"
-		) {
-			if (!/^\d+$/.test(val)) return false
-		}
-	}
-
-	return true
+	return (
+		typeof chunkNumber === "string" &&
+		chunkNumberPattern.test(chunkNumber) &&
+		typeof chunksTotal === "string" &&
+		chunkNumberPattern.test(chunksTotal) &&
+		typeof originalName === "string" &&
+		originalName.length > 0 &&
+		isSafePathSegment(fileId)
+	)
 }
 
 export async function computeFileHash(filePath) {
