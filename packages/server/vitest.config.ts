@@ -34,6 +34,10 @@ export default defineConfig({
 			"@shared-utils": path.resolve(__dirname, "utils"),
 			"@shared-middlewares": path.resolve(__dirname, "middlewares"),
 			"@classes": path.resolve(__dirname, "services/files/classes"),
+			"@services": path.resolve(__dirname, "services"),
+			"@db": path.resolve(__dirname, "../shared/db"),
+			"@db_models": path.resolve(__dirname, "db_models"),
+			"@comty/shared": path.resolve(__dirname, "../shared"),
 		},
 	},
 })
