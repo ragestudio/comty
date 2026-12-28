@@ -20,8 +20,22 @@ describe("FFMPEGLib", () => {
 	it("rejects non-array args", async () => {
 		const lib = new FFMPEGLib()
 
-		await expect(
-			lib.exec(process.execPath, { args: "-e 1" }),
-		).rejects.toThrow("args must be an array")
+		await expect(lib.exec(process.execPath, { args: "-e 1" })).rejects.toThrow(
+			"args must be an array",
+		)
+	})
+
+	it("rejects relative binary paths", async () => {
+		const lib = new FFMPEGLib()
+
+		await expect(lib.exec("ffmpeg", { args: [] })).rejects.toThrow(
+			"Binary path must be absolute",
+		)
+	})
+
+	it("rejects with an Error when no binary is provided", async () => {
+		const lib = new FFMPEGLib()
+
+		await expect(lib.exec(null)).rejects.toBeInstanceOf(Error)
 	})
 })

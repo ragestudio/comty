@@ -1,14 +1,23 @@
 import { EventEmitter } from "node:events"
 import child_process from "node:child_process"
+import fs from "node:fs"
+import path from "node:path"
+
+const binaryDirectories = ["/usr/local/bin", "/usr/bin", "/bin"]
 
 function getBinaryPath(name) {
-	try {
-		return child_process
-			.execFileSync("which", [name], { encoding: "utf8" })
-			.trim()
-	} catch (error) {
-		return null
+	for (const directory of binaryDirectories) {
+		const binaryPath = path.join(directory, name)
+
+		try {
+			fs.accessSync(binaryPath, fs.constants.X_OK)
+			return binaryPath
+		} catch (error) {
+			continue
+		}
 	}
+
+	return null
 }
 
 export class FFMPEGLib extends EventEmitter {
@@ -49,7 +58,11 @@ export class FFMPEGLib extends EventEmitter {
 	exec(bin, { args = [], onProcess, cwd } = {}) {
 		return new Promise((resolve, reject) => {
 			if (!bin) {
-				return reject("No binary provided")
+				return reject(new Error("No binary provided"))
+			}
+
+			if (typeof bin !== "string" || !path.isAbsolute(bin)) {
+				return reject(new Error("Binary path must be absolute"))
 			}
 
 			if (!Array.isArray(args)) {
@@ -69,12 +82,12 @@ export class FFMPEGLib extends EventEmitter {
 			})
 
 			child.on("error", (error) => {
-				reject(error)
+				reject(error instanceof Error ? error : new Error(String(error)))
 			})
 
 			child.on("close", (code) => {
 				if (code !== 0) {
-					return reject(stderr || `Process exited with code ${code}`)
+					return reject(new Error(stderr || `Process exited with code ${code}`))
 				}
 
 				resolve(stdout)
