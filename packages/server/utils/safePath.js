@@ -10,6 +10,31 @@ export function isSafePathSegment(value) {
 	return value !== "." && value !== ".."
 }
 
+export function isPathInside(basePath, targetPath) {
+	if (typeof basePath !== "string" || typeof targetPath !== "string") {
+		return false
+	}
+
+	const base = path.resolve(basePath)
+	const target = path.resolve(targetPath)
+	const relative = path.relative(base, target)
+
+	return (
+		relative !== "" &&
+		relative !== ".." &&
+		!relative.startsWith(`..${path.sep}`) &&
+		!path.isAbsolute(relative)
+	)
+}
+
+export function assertPathInside(basePath, targetPath) {
+	if (!isPathInside(basePath, targetPath)) {
+		throw new OperationError(400, "Invalid path")
+	}
+
+	return path.resolve(targetPath)
+}
+
 export function resolveSafePath(basePath, ...segments) {
 	const base = path.resolve(basePath)
 
@@ -24,14 +49,8 @@ export function resolveSafePath(basePath, ...segments) {
 	}
 
 	const target = path.resolve(base, ...segments)
-	const relative = path.relative(base, target)
 
-	if (
-		relative === "" ||
-		relative === ".." ||
-		relative.startsWith(`..${path.sep}`) ||
-		path.isAbsolute(relative)
-	) {
+	if (!isPathInside(base, target)) {
 		throw new OperationError(400, "Invalid path")
 	}
 
