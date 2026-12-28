@@ -26,34 +26,45 @@ export default class SegmentedAudioMPDJob extends FFMPEGLib {
 
 	buildSegmentationArgs = () => {
 		const args = [
-			`-v error -hide_banner -progress pipe:1`,
-			`-i ${this.params.input}`,
-			`-c:a ${this.params.audioCodec}`,
-			`-map 0:a`,
-			`-f dash`,
-			`-segment_time ${this.params.segmentTime}`,
-			`-use_template 1`,
-			`-use_timeline 1`,
+			"-v",
+			"error",
+			"-hide_banner",
+			"-progress",
+			"pipe:1",
+			"-i",
+			this.params.input,
+			"-c:a",
+			this.params.audioCodec,
+			"-map",
+			"0:a",
+			"-f",
+			"dash",
+			"-segment_time",
+			String(this.params.segmentTime),
+			"-use_template",
+			"1",
+			"-use_timeline",
+			"1",
 			//`-dash_segment_type mp4`,
 			//`-init_seg_name "init.m4s"`,
 		]
 
 		if (this.params.includeMetadata === false) {
-			args.push(`-map_metadata -1`)
+			args.push("-map_metadata", "-1")
 		}
 
 		if (
 			typeof this.params.audioBitrate === "string" &&
 			this.params.audioBitrate !== "default"
 		) {
-			args.push(`-b:a ${this.params.audioBitrate}`)
+			args.push("-b:a", this.params.audioBitrate)
 		}
 
 		if (
 			typeof this.params.audioSampleRate !== "undefined" &&
 			this.params.audioSampleRate !== "default"
 		) {
-			args.push(`-ar ${this.params.audioSampleRate}`)
+			args.push("-ar", String(this.params.audioSampleRate))
 		}
 
 		args.push(this.params.outputMasterName)
@@ -67,8 +78,7 @@ export default class SegmentedAudioMPDJob extends FFMPEGLib {
 			let mpdContent = await fs.promises.readFile(mpdPath, "utf-8")
 
 			const minBufferTimeAttribute = `minBufferTime="PT${newMinBufferTimeSecs}.0S"`
-			const existingMinBufferTimeRegex =
-				/(<MPD[^>]*minBufferTime=")[^"]*(")/
+			const existingMinBufferTimeRegex = /(<MPD[^>]*minBufferTime=")[^"]*(")/
 
 			if (existingMinBufferTimeRegex.test(mpdContent)) {
 				mpdContent = mpdContent.replace(
@@ -147,8 +157,7 @@ export default class SegmentedAudioMPDJob extends FFMPEGLib {
 				this.params.audioCodec === "copy" &&
 				codecOverrides[inputProbe.format.format_name]
 			) {
-				this.params.audioCodec =
-					codecOverrides[inputProbe.format.format_name]
+				this.params.audioCodec = codecOverrides[inputProbe.format.format_name]
 			}
 
 			const segmentationCmd = this.buildSegmentationArgs()
@@ -193,8 +202,7 @@ export default class SegmentedAudioMPDJob extends FFMPEGLib {
 				outputProbe.streams.length > 0
 			) {
 				bandwidth =
-					outputProbe.format.bit_rate ??
-					outputProbe.streams[0].bit_rate
+					outputProbe.format.bit_rate ?? outputProbe.streams[0].bit_rate
 
 				samplingRate = outputProbe.streams[0].sample_rate
 			}
