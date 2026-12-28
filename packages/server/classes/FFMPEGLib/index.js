@@ -4,7 +4,7 @@ import child_process from "node:child_process"
 function getBinaryPath(name) {
 	try {
 		return child_process
-			.execSync(`which ${name}`, { encoding: "utf8" })
+			.execFileSync("which", [name], { encoding: "utf8" })
 			.trim()
 	} catch (error) {
 		return null
@@ -31,12 +31,7 @@ export class FFMPEGLib extends EventEmitter {
 					if (status === "end") {
 						onProgress(100)
 					} else if (endTime > 0 && currentTime > 0) {
-						onProgress(
-							Math.min(
-								100,
-								Math.round((currentTime / endTime) * 100),
-							),
-						)
+						onProgress(Math.min(100, Math.round((currentTime / endTime) * 100)))
 					}
 				}
 			}
@@ -51,32 +46,42 @@ export class FFMPEGLib extends EventEmitter {
 		return this.exec(this.ffprobeBin, payload)
 	}
 
-	exec(bin, { args, onProcess, cwd }) {
-		if (Array.isArray(args)) {
-			args = args.join(" ")
-		}
-
+	exec(bin, { args = [], onProcess, cwd } = {}) {
 		return new Promise((resolve, reject) => {
 			if (!bin) {
 				return reject("No binary provided")
 			}
 
-			const process = child_process.exec(
-				`${bin} ${args}`,
-				{
-					cwd: cwd,
-				},
-				(error, stdout, stderr) => {
-					if (error) {
-						reject(stderr)
-					} else {
-						resolve(stdout.toString())
-					}
-				},
-			)
+			if (!Array.isArray(args)) {
+				return reject(new Error("args must be an array"))
+			}
+
+			const child = child_process.spawn(bin, args, { cwd })
+			let stdout = ""
+			let stderr = ""
+
+			child.stdout.on("data", (data) => {
+				stdout += data
+			})
+
+			child.stderr.on("data", (data) => {
+				stderr += data
+			})
+
+			child.on("error", (error) => {
+				reject(error)
+			})
+
+			child.on("close", (code) => {
+				if (code !== 0) {
+					return reject(stderr || `Process exited with code ${code}`)
+				}
+
+				resolve(stdout)
+			})
 
 			if (typeof onProcess === "function") {
-				onProcess(process)
+				onProcess(child)
 			}
 		})
 	}
